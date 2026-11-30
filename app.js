@@ -328,7 +328,18 @@ const matchPropertyDate = matchIncomeDate;
 function setPropertyTab(tab){
   propertyActiveTab = tab || propertyActiveTab || "master";
   all("[data-property-tab]").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.propertyTab === propertyActiveTab);
+    const t = btn.dataset.propertyTab;
+    let isActive = t === propertyActiveTab;
+    if (!isActive && propertyActiveTab.startsWith("prop-") && t && t.startsWith("prop-")) {
+      const activeId = propertyActiveTab.replace("prop-", "");
+      const btnId = t.replace("prop-", "");
+      const pActive = state.properties?.find(p => p.id === activeId);
+      const pBtn = state.properties?.find(p => p.id === btnId);
+      if (pActive && pBtn && pActive.property && pBtn.property && pActive.property.trim().toLowerCase() === pBtn.property.trim().toLowerCase()) {
+        isActive = true;
+      }
+    }
+    btn.classList.toggle("active", isActive);
   });
   const annualPanel = by('[data-property-panel="annual"]');
   const masterPanel = by('[data-property-panel="master"]');
@@ -440,10 +451,15 @@ function getPropertyRentScheduleWithArrears(property) {
   return periods;
 }
 
-function getPropertyExpensesWithTotals(propertyId = "") {
+function getPropertyExpensesWithTotals(propertyIds = "") {
   let records = propertyExpenseRecords();
-  if (propertyId) {
-    records = records.filter(x => x.propertyId === propertyId);
+  if (propertyIds) {
+    if (Array.isArray(propertyIds) || propertyIds instanceof Set) {
+      const idSet = new Set(propertyIds);
+      records = records.filter(x => idSet.has(x.propertyId));
+    } else {
+      records = records.filter(x => x.propertyId === propertyIds);
+    }
   }
   const asc = records.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   let running = 0;
@@ -461,16 +477,57 @@ function renderPropertyTables(){
   const tabBar = by("#propertyTabBar");
   const properties = state.properties || [];
 
-  // 1. Build Property Tab Bar
+  // Group properties by normalized name (1 tab per unique address)
+  const propertyGroups = new Map();
+  properties.forEach(p => {
+    const normName = (p.property || "").trim();
+    const key = normName.toLowerCase();
+    if (!propertyGroups.has(key)) {
+      propertyGroups.set(key, { name: normName, items: [] });
+    }
+    propertyGroups.get(key).items.push(p);
+  });
+
+  // Sort tenancies inside each group: ongoing/future end first, then latest start date descending
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  propertyGroups.forEach(grp => {
+    grp.items.sort((a, b) => {
+      const aOngoing = !a.end || a.end >= todayIso ? 1 : 0;
+      const bOngoing = !b.end || b.end >= todayIso ? 1 : 0;
+      if (aOngoing !== bOngoing) return bOngoing - aOngoing;
+      return String(b.start || "").localeCompare(String(a.start || ""));
+    });
+  });
+
+  const sortedGroups = Array.from(propertyGroups.values()).sort((a, b) => a.name.localeCompare(b.name));
+
+  const isMasterView = propertyActiveTab === "master";
+  let activeProperty = null;
+  let activeGroup = null;
+
+  if (!isMasterView && propertyActiveTab.startsWith("prop-")) {
+    const propId = propertyActiveTab.replace("prop-", "");
+    activeProperty = properties.find(p => p.id === propId) || properties[0] || null;
+    if (activeProperty) {
+      const key = (activeProperty.property || "").trim().toLowerCase();
+      activeGroup = propertyGroups.get(key) || null;
+    }
+  }
+
+  // 1. Build Property Tab Bar (Only 1 tab per unique property name)
   if (tabBar) {
     const isMaster = propertyActiveTab === "master";
     const isAnnual = propertyActiveTab === "annual";
     let tabsHtml = `<button class="${isMaster ? "active" : ""}" data-property-tab="master">Master View</button>`;
-    properties.slice().sort((a, b) => a.property.localeCompare(b.property)).forEach(p => {
-      const tabKey = `prop-${p.id}`;
-      const isActive = propertyActiveTab === tabKey;
-      tabsHtml += `<button class="${isActive ? "active" : ""}" data-property-tab="${tabKey}" data-property-id="${p.id}">${p.property}</button>`;
+
+    sortedGroups.forEach(grp => {
+      const isGroupActive = activeGroup && activeGroup.name.toLowerCase() === grp.name.toLowerCase();
+      const targetId = isGroupActive && activeProperty ? activeProperty.id : grp.items[0].id;
+      const tabKey = `prop-${targetId}`;
+      tabsHtml += `<button class="${isGroupActive ? "active" : ""}" data-property-tab="${tabKey}" data-property-id="${targetId}">${grp.name}</button>`;
     });
+
     tabsHtml += `<button class="${isAnnual ? "active" : ""}" data-property-tab="annual">Annual Breakdown</button>`;
     tabBar.innerHTML = tabsHtml;
   }
@@ -478,13 +535,6 @@ function renderPropertyTables(){
   setPropertyTab(propertyActiveTab);
 
   const cashTag = `<span class="entry-tag">Cashflow</span>`;
-  const isMasterView = propertyActiveTab === "master";
-  let activeProperty = null;
-
-  if (!isMasterView && propertyActiveTab.startsWith("prop-")) {
-    const propId = propertyActiveTab.replace("prop-", "");
-    activeProperty = properties.find(p => p.id === propId) || properties[0] || null;
-  }
 
   // 2. Tenancy Details Card & Metrics
   const singleCard = by("#singlePropertyTenancyCard");
@@ -509,12 +559,33 @@ function renderPropertyTables(){
         ? `<span class="status-badge overdue" style="font-weight:700;">£${latestArrears.toFixed(2)} OVERDUE</span>`
         : `<span class="status-badge paid" style="font-weight:700;">UP TO DATE</span>`;
 
+      // In the event there are multiple tenants (e.g. 35 Leslie Road), provide a dropdown selector
+      let tenantSelectorHtml = "";
+      if (activeGroup && activeGroup.items.length > 1) {
+        const tenantOpts = activeGroup.items.map(item => {
+          const isSelected = item.id === activeProperty.id;
+          const tenantName = item.tenant || "No tenant named";
+          const dates = `${formatUKDate(item.start)} to ${item.end ? formatUKDate(item.end) : "ongoing"}`;
+          return `<option value="${item.id}" ${isSelected ? "selected" : ""}>${tenantName} (${dates} · ${money.format(item.rent)}/mo)</option>`;
+        }).join("");
+
+        tenantSelectorHtml = `
+          <div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #f8fafc; padding: 8px 12px; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <label for="propertyTenantSelector" style="font-weight: 600; font-size: 13px; color: #334155;">Select Tenant / Tenancy:</label>
+            <select id="propertyTenantSelector" data-property-tenant-select style="padding: 5px 10px; font-size: 13px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; cursor: pointer; max-width: 100%;">
+              ${tenantOpts}
+            </select>
+          </div>
+        `;
+      }
+
       singleCard.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
-          <div>
+          <div style="flex: 1 1 320px;">
             <p class="eyebrow">TENANCY DETAILS</p>
             <h2 style="margin:0 0 6px 0;">${activeProperty.property}</h2>
-            <div style="display:flex; flex-wrap:wrap; gap:18px; font-size:14px; margin-top:8px;">
+            ${tenantSelectorHtml}
+            <div style="display:flex; flex-wrap:wrap; gap:18px; font-size:14px; margin-top:10px;">
               <span>Tenant: <strong>${activeProperty.tenant || "—"}</strong></span>
               <span>Rent: <strong>${money.format(activeProperty.rent)} / month</strong></span>
               <span>Tenancy: <strong>${formatUKDate(activeProperty.start)} to ${activeProperty.end ? formatUKDate(activeProperty.end) : "ongoing"}</strong></span>
@@ -616,8 +687,8 @@ function renderPropertyTables(){
   records("#propertyIncomeTable", incomeHeaders, incomeRenderedRows, isMasterTable ? 8 : 7);
 
   // 4. Property Expenses Table (Date Descending with Cumulative Total)
-  const targetPropIdForExpenses = activeProperty ? activeProperty.id : "";
-  const allExpenses = getPropertyExpensesWithTotals(targetPropIdForExpenses);
+  const targetPropIdsForExpenses = activeGroup ? activeGroup.items.map(x => x.id) : (activeProperty ? [activeProperty.id] : []);
+  const allExpenses = getPropertyExpensesWithTotals(targetPropIdsForExpenses);
   const filteredExpenses = allExpenses.filter(x => matchPropertyDate(expenseDateFilter, x.date));
   // Sort in DATE DESCENDING
   filteredExpenses.sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -669,7 +740,16 @@ function renderPropertyTables(){
   // 6. Populate Property Filter Dropdown for Master View
   const propFilterSelect = by("#propertyIncomeFilter");
   if (propFilterSelect) {
-    const opts = properties.slice().sort((a, b) => a.property.localeCompare(b.property)).map(x => `<option value="${x.id}" ${x.id === incomePropertyFilter ? "selected" : ""}>${x.property}</option>`).join("");
+    const nameCounts = new Map();
+    properties.forEach(p => {
+      const k = (p.property || "").trim().toLowerCase();
+      nameCounts.set(k, (nameCounts.get(k) || 0) + 1);
+    });
+    const opts = properties.slice().sort((a, b) => a.property.localeCompare(b.property)).map(x => {
+      const k = (x.property || "").trim().toLowerCase();
+      const label = (nameCounts.get(k) || 0) > 1 && x.tenant ? `${x.property} (${x.tenant})` : x.property;
+      return `<option value="${x.id}" ${x.id === incomePropertyFilter ? "selected" : ""}>${label}</option>`;
+    }).join("");
     propFilterSelect.innerHTML = `<option value="">All properties</option>${opts}`;
   }
 
@@ -2864,6 +2944,14 @@ if (typeof by === "function") {
     const tabBtn = e.target.closest("[data-property-tab]");
     if (tabBtn && tabBtn.dataset.propertyTab) {
       setPropertyTab(tabBtn.dataset.propertyTab);
+      renderPropertyTables();
+    }
+  });
+
+  document.addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-property-tenant-select]");
+    if (sel && sel.value) {
+      setPropertyTab("prop-" + sel.value);
       renderPropertyTables();
     }
   });

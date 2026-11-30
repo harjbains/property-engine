@@ -151,3 +151,126 @@ test("app.js exports setPropertyTab and generates dynamic tabs for each property
   assert.ok("rentReceived" in breakdown.rows[0], "Row includes rentReceived");
   assert.ok("rentDue" in breakdown.rows[0], "Row includes rentDue");
 });
+
+
+test("property tabs group duplicate property names and provide tenant dropdown selector", () => {
+  const store = {};
+  const mockLocalStorage = {
+    getItem: (k) => store[k] || null,
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; },
+    clear: () => {}
+  };
+
+  const elements = {};
+  const dummyEl = (id = "") => {
+    if (id && elements[id]) return elements[id];
+    const el = {
+      id,
+      value: "",
+      textContent: "",
+      innerHTML: "",
+      className: "",
+      hidden: false,
+      options: [],
+      dataset: { panel: "properties" },
+      style: { setProperty: () => {}, display: "" },
+      classList: { toggle: (cls, on) => { if (on) el.className += " " + cls; else el.className = el.className.replace(cls, ""); }, add: (cls) => { el.className += " " + cls; }, remove: (cls) => { el.className = el.className.replace(cls, ""); } },
+      querySelector: () => el,
+      querySelectorAll: () => [],
+      closest: () => null,
+      insertBefore: () => {},
+      insertAdjacentHTML: () => {},
+      addEventListener: () => {},
+      scrollIntoView: () => {},
+      showModal: () => {},
+      close: () => {},
+      focus: () => {}
+    };
+    if (id) elements[id] = el;
+    return el;
+  };
+
+  const sandbox = {
+    localStorage: mockLocalStorage,
+    crypto,
+    console,
+    Math,
+    Date,
+    JSON,
+    Number,
+    String,
+    Set,
+    Map,
+    Array,
+    Object,
+    Intl,
+    document: {
+      getElementById: (id) => dummyEl(id),
+      querySelector: (s) => dummyEl(s.replace(/^[#.]/, "")),
+      querySelectorAll: () => [],
+      createElement: (tag) => dummyEl(tag),
+      addEventListener: () => {}
+    },
+    window: {}
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+
+  // Load scripts
+  vm.runInNewContext(fs.readFileSync("tax-engine.js", "utf8"), sandbox);
+  vm.runInNewContext(fs.readFileSync("financial-controls.js", "utf8"), sandbox);
+  vm.runInNewContext(fs.readFileSync("property-records.js", "utf8"), sandbox);
+  vm.runInNewContext(fs.readFileSync("abratax-export.js", "utf8"), sandbox);
+  vm.runInNewContext(fs.readFileSync("app.js", "utf8"), sandbox);
+
+  // Add a second tenancy for "35 Leslie Road"
+  const leslie2 = {
+    id: "leslie-room-2",
+    property: "35 Leslie Road",
+    tenant: "John Doe",
+    tenantEmail: "john.doe@example.com",
+    ownership: 100,
+    rent: 650,
+    deposit: 650,
+    start: "2026-07-01",
+    end: ""
+  };
+  sandbox.state.properties.push(leslie2);
+
+  // Render property tables
+  sandbox.renderPropertyTables();
+
+  const tabBar = dummyEl("propertyTabBar");
+
+  // Tab bar should have only ONE tab button for "35 Leslie Road"
+  const leslieTabMatches = tabBar.innerHTML.match(/>35 Leslie Road<\/button>/g);
+  assert.equal(leslieTabMatches.length, 1, "Only one tab button rendered for 35 Leslie Road despite multiple tenants");
+
+  // When 35 Leslie Road is selected, tenancy card renders tenant dropdown selector
+  const leslie1 = sandbox.state.properties.find(p => p.property === "35 Leslie Road" && p.id !== "leslie-room-2");
+  sandbox.setPropertyTab(`prop-${leslie1.id}`);
+  sandbox.renderPropertyTables();
+
+  const singleCard = dummyEl("singlePropertyTenancyCard");
+  assert.ok(singleCard.innerHTML.includes('id="propertyTenantSelector"'), "Dropdown selector rendered for multi-tenant property");
+  assert.ok(singleCard.innerHTML.includes('data-property-tenant-select'), "Tenant selector has data-property-tenant-select attribute");
+  assert.ok(singleCard.innerHTML.includes("Santosh Rani"), "Dropdown includes first tenant Santosh Rani");
+  assert.ok(singleCard.innerHTML.includes("John Doe"), "Dropdown includes second tenant John Doe");
+
+  // Switch to the second tenant via dropdown value
+  sandbox.setPropertyTab(`prop-${leslie2.id}`);
+  sandbox.renderPropertyTables();
+
+  // Tab for 35 Leslie Road remains active and tenancy card updates
+  assert.ok(singleCard.innerHTML.includes("John Doe"), "Tenancy card now reflects second tenant John Doe");
+  assert.ok(singleCard.innerHTML.includes("£650.00"), "Rent rate reflects second tenant £650.00");
+
+  // Single tenant property (e.g. 524 Penn Road) should NOT have dropdown
+  const penn = sandbox.state.properties.find(p => p.property === "524 Penn Road");
+  sandbox.setPropertyTab(`prop-${penn.id}`);
+  sandbox.renderPropertyTables();
+
+  assert.ok(!singleCard.innerHTML.includes('id="propertyTenantSelector"'), "Single tenant property does not render tenant selector dropdown");
+  assert.ok(singleCard.innerHTML.includes("Jennifer Powell"), "Tenancy card shows Jennifer Powell");
+});
