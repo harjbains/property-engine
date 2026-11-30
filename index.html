@@ -68,7 +68,7 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">TE</span><div><strong>Tax Engine</strong><small>MTD-ready planning &bull; v1.6.25</small></div></div>
+    <div class="brand"><span class="brand-mark">TE</span><div><strong>Tax Engine</strong><small>MTD-ready planning &bull; v1.6.26</small></div></div>
     <nav id="nav">
       <button class="active" data-view="dashboard">Banking</button>
       <button data-view="uber">Uber</button>
@@ -159,113 +159,110 @@
         </div>
       </div>
 
-      <div class="segmented property-tab-bar">
-        <button class="active" data-property-tab="ledgers">Ledgers</button>
-        <button data-property-tab="arrears">Arrears &amp; Recovery</button>
-        <button data-property-tab="tenancies">Tenancies</button>
+      <div class="segmented property-tab-bar" id="propertyTabBar">
+        <button class="active" data-property-tab="master">Master View</button>
         <button data-property-tab="annual">Annual Breakdown</button>
       </div>
 
-      <!-- Tab 1: Ledgers -->
-      <div class="property-panel" data-property-panel="ledgers">
+      <!-- Master & Property Tab Panels -->
+      <div class="property-panel" data-property-panel="master">
         <div class="property-actions">
           <button class="primary" data-open-cashflow-workspace>Open Cashflow</button>
           <button class="ghost" data-open="incomeDialog">Record rent</button>
           <button class="ghost" data-open="expenseDialog">Record expense</button>
+          <button class="ghost" id="btnOpenTenantStatements">Tenant statements</button>
         </div>
-        <div class="property-ledger-month" id="propertyLedgerMonthControls"></div>
-        <div class="grid two property-ledgers">
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <p class="eyebrow">INCOME LEDGER</p>
-                <h2>Rent received</h2>
-              </div>
-              <div class="filter-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-                <label>Property filter
-                  <select id="propertyIncomeFilter"><option value="">All properties</option></select>
-                </label>
-                <label>Date filter
-                  <select id="propertyIncomeDateFilter">
-                    <option value="all">All dates</option>
-                    <option value="month">Selected month</option>
+
+        <!-- Master Portfolio Summary Metrics -->
+        <div class="metrics compact" id="propertyMetrics"></div>
+
+        <!-- Single Property Tenancy Card (Visible when single property tab is selected) -->
+        <div class="card" id="singlePropertyTenancyCard" style="display:none; margin-bottom: 20px;"></div>
+
+        <div class="property-ledger-month" id="propertyLedgerMonthControls" style="display:none;"></div>
+
+        <!-- Rent Statement Card -->
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">RENT STATEMENT</p>
+              <h2 id="propertyIncomeTitle">Rent Statement &amp; Arrears Schedule</h2>
+              <p id="propertyIncomeSubtitle">Period schedule and receipts with cumulative arrears tracking (Date descending).</p>
+            </div>
+            <div class="filter-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <label id="propertyIncomeFilterWrap">Property filter
+                <select id="propertyIncomeFilter"><option value="">All properties</option></select>
+              </label>
+              <label>Date filter
+                <select id="propertyIncomeDateFilter">
+                  <option value="all">All years / All dates</option>
+                  <optgroup label="By tax year">
                     <option value="2026-27">Tax year 2026/27</option>
                     <option value="2025-26">Tax year 2025/26</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-            <div class="table records" id="propertyIncomeTable"></div>
-          </div>
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <p class="eyebrow">EXPENSE LEDGER</p>
-                <h2>Property costs</h2>
-              </div>
-              <label>Date filter
-                <select id="propertyExpenseDateFilter">
-                  <option value="month">Selected month</option>
-                  <option value="all">All dates</option>
-                  <option value="2026-27">Tax year 2026/27</option>
-                  <option value="2025-26">Tax year 2025/26</option>
+                  </optgroup>
+                  <optgroup label="By calendar year">
+                    <option value="year-2026">Calendar 2026</option>
+                    <option value="year-2025">Calendar 2025</option>
+                  </optgroup>
                 </select>
               </label>
             </div>
-            <div class="table records" id="propertyExpenseTable"></div>
           </div>
+          <div class="table records" id="propertyIncomeTable"></div>
+        </div>
+
+        <!-- Property Expenses Card -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">PROPERTY EXPENSES</p>
+              <h2 id="propertyExpenseTitle">Property Expenses</h2>
+              <p>Allowable expenses with cumulative costs (Date descending).</p>
+            </div>
+            <div class="filter-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <label>Date filter
+                <select id="propertyExpenseDateFilter">
+                  <option value="all">All years / All dates</option>
+                  <optgroup label="By tax year">
+                    <option value="2026-27">Tax year 2026/27</option>
+                    <option value="2025-26">Tax year 2025/26</option>
+                  </optgroup>
+                  <optgroup label="By calendar year">
+                    <option value="year-2026">Calendar 2026</option>
+                    <option value="year-2025">Calendar 2025</option>
+                  </optgroup>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="table records" id="propertyExpenseTable"></div>
         </div>
       </div>
 
-      <!-- Tab 2: Arrears & Recovery -->
-      <div class="property-panel" data-property-panel="arrears" hidden>
+      <!-- Preserved legacy tables in hidden panel for backwards compatibility -->
+      <div class="property-panel" data-property-panel="arrears" style="display:none;" hidden>
         <div class="card arrears-card" style="margin-top:0;">
           <div class="card-head">
-            <div>
-              <p class="eyebrow">ARREARS CONTROL</p>
-              <h2>Rent due and outstanding</h2>
-              <p>Scheduled rent is matched against receipts by property and rental month.</p>
-            </div>
-            <label>Property filter
-              <select id="arrearsPropertyFilter"><option value="">All properties</option></select>
-            </label>
+            <h2>Rent due and outstanding</h2>
+            <select id="arrearsPropertyFilter"><option value="">All properties</option></select>
           </div>
           <div class="metrics compact" id="arrearsMetrics"></div>
           <div class="table records" id="arrearsTable"></div>
         </div>
       </div>
-
-      <!-- Tab 3: Tenancies -->
-      <div class="property-panel" data-property-panel="tenancies" hidden>
-        <div class="metrics compact" id="propertyMetrics"></div>
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <p class="eyebrow">PROPERTY RECORDS</p>
-              <h2>Tenancies</h2>
-            </div>
-          </div>
-          <div class="table records" id="propertyTable"></div>
-        </div>
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <p class="eyebrow">RENT HISTORY</p>
-              <h2>Rent changes</h2>
-            </div>
-          </div>
-          <div class="table records" id="rentHistoryTable"></div>
-        </div>
+      <div class="property-panel" data-property-panel="tenancies" style="display:none;" hidden>
+        <div class="table records" id="propertyTable"></div>
+        <div class="table records" id="rentHistoryTable"></div>
       </div>
 
-      <!-- Tab 4: Annual Breakdown -->
+      <!-- Tab: Annual Breakdown -->
       <div class="property-panel" data-property-panel="annual" hidden>
         <div class="card property-annual-card" style="margin-top:0;">
           <div class="card-head">
             <div>
               <p class="eyebrow">TAX YEAR SUMMARY</p>
               <h2>Monthly property breakdown</h2>
-              <p>Annual grid showing rent, mortgage interest, repairs, legal &amp; professional fees, council tax, insurance, other costs, total costs and net profit by month.</p>
+              <p>Annual grid showing rent due, rent received, mortgage interest, repairs, legal &amp; professional fees, council tax, insurance, other costs, total costs and net profit by month.</p>
             </div>
             <div class="top-actions" style="margin-bottom:0; flex-wrap:wrap;">
               <button class="ghost" data-view="calculation" type="button" style="font-size:12px; font-weight:700;">Tax Calculation &rarr;</button>
@@ -323,6 +320,7 @@
   <dialog id="editIncomeDialog"><form method="dialog" id="editIncomeForm"><input name="id" type="hidden"><h2>Edit rent receipt</h2><div class="form-grid"><label>Property<select name="propertyId" data-property-select required></select></label><label>Date received<input name="date" type="date" required></label><label>Amount<input name="amount" type="number" min="0" step="0.01" required></label><label>Rent period<input name="period" type="month"></label><label class="wide">Notes<input name="notes"></label></div><div class="dialog-actions"><button type="button" data-close-dialog class="ghost">Cancel</button><button class="primary">Save changes</button></div></form></dialog>
   <dialog id="rentDialog"><form method="dialog" id="rentForm"><h2>Raise rent</h2><div class="form-grid"><label>Property<select name="propertyId" data-property-select required></select></label><label>Effective date<input name="date" type="date" required></label><label>New monthly rent<input name="rent" type="number" min="0" step="0.01" required></label><label class="wide">Reason / notes<input name="notes"></label></div><div class="dialog-actions"><button type="button" data-close-dialog class="ghost">Cancel</button><button value="default" class="primary">Save rent change</button></div></form></dialog>
   <dialog id="expenseDialog"><form method="dialog" id="expenseForm"><h2>Record property expense</h2><div class="form-grid"><label>Property<select name="propertyId" data-property-select required></select></label><label>Date paid<input name="date" type="date" required></label><label>Category<select name="category"><option>Repairs</option><option>Insurance</option><option>Agent fees</option><option>Utilities</option><option>Mortgage interest</option><option>Other</option></select></label><label>Amount<input name="amount" type="number" min="0" step="0.01" required></label><label class="wide">Supplier / notes<input name="notes"></label></div><div class="dialog-actions"><button type="button" data-close-dialog class="ghost">Cancel</button><button value="default" class="primary">Record expense</button></div></form></dialog>
+  <dialog id="editExpenseDialog"><form method="dialog" id="editExpenseForm"><input name="id" type="hidden"><h2>Edit property expense</h2><div class="form-grid"><label>Property<select name="propertyId" data-property-select required></select></label><label>Date paid<input name="date" type="date" required></label><label>Category<select name="category"><option>Repairs</option><option>Insurance</option><option>Agent fees</option><option>Utilities</option><option>Mortgage interest</option><option>Other</option></select></label><label>Amount<input name="amount" type="number" min="0" step="0.01" required></label><label class="wide">Supplier / notes<input name="notes"></label></div><div class="dialog-actions"><button type="button" data-close-dialog class="ghost">Cancel</button><button class="primary">Save changes</button></div></form></dialog>
   <dialog id="pensionDialog"><form method="dialog" id="pensionForm"><h2>Add pension receipt</h2><p>Enter the amount received into the bank and the tax shown on the pension payslip. Gross pension is calculated automatically.</p><div class="form-grid"><label>Date received<input name="date" type="date" required></label><label>Provider<input name="provider" required></label><label>Tax code<input name="taxCode" value="1257L" required></label><label>Net payment received<input name="net" type="number" min="0" step="0.01" required></label><label>Tax deducted<input name="tax" type="number" min="0" step="0.01" value="0" required></label><label>Pension number <small>(optional)</small><input name="pensionNumber"></label><label class="wide">Provider notes<input name="notes"></label></div><p id="pensionGrossPreview" class="form-note">Gross pension: Â£0.00</p><div class="dialog-actions"><button type="button" data-close-dialog class="ghost">Cancel</button><button value="default" class="primary">Save receipt</button></div></form></dialog>
   <dialog id="paymentDialog"><form method="dialog" id="paymentForm"><h2>Record HMRC payment or credit</h2><div class="form-grid"><label>Payment date<input name="date" type="date" required></label><label>Tax year intended<select name="taxYear" required><option value="2025-26">2025/26</option><option value="2026-27">2026/27</option></select></label><label>Type<select name="paymentType" required><option>Voluntary monthly payment</option><option>Budget Payment Plan</option><option>Balancing payment</option><option>First payment on account</option><option>Second payment on account</option><option>Other HMRC payment</option><option>Credit brought forward</option><option>Refund</option></select></label><label>HMRC allocation status<select name="allocationStatus"><option>Unallocated</option><option>Allocated</option><option>Pending</option><option>Disputed</option></select></label><label>Amount<input name="amount" type="number" min="0" step="0.01" required></label><label>Reference<input name="reference"></label><label class="wide">Notes<input name="notes"></label></div><div class="dialog-actions"><button type="button" data-close-dialog class="ghost">Cancel</button><button value="default" class="primary">Save payment</button></div></form></dialog>
   <dialog id="scheduleDetailDialog"><div class="schedule-detail"><h2 id="scheduleDetailTitle">Monthly detail</h2><div id="scheduleDetailBody" class="report"></div><div class="dialog-actions"><button type="button" data-close-dialog class="primary">Close</button></div></div></dialog>
@@ -428,5 +426,5 @@
       </div>
     </div>
   </dialog>
-  <script src="tax-engine.js?v=24"></script><script src="financial-controls.js?v=4"></script><script src="property-records.js?v=1"></script><script src="abratax-export.js?v=1"></script><script src="app.js?v=183"></script><script src="supabase-sync.js?v=35"></script>
+  <script src="tax-engine.js?v=24"></script><script src="financial-controls.js?v=4"></script><script src="property-records.js?v=1"></script><script src="abratax-export.js?v=1"></script><script src="app.js?v=184"></script><script src="supabase-sync.js?v=35"></script>
 </body></html>

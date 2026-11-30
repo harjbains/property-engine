@@ -82,7 +82,7 @@ test("tenant statement generates Jan to Dec statement, tracks cumulative balance
   assert.ok(pennRoad, "524 Penn Road property should exist");
   assert.ok(pennRoad.tenantEmail, "tenantEmail should be defined on property");
 
-  const statement = sandbox.getTenantAnnualStatement(pennRoad.id, 2026);
+  const statement = sandbox.getTenantAnnualStatement(pennRoad.id, 2026, "2026-11-20");
   assert.ok(statement);
   assert.equal(statement.year, 2026);
   assert.equal(statement.rows.length, 12, "Statement must have 12 rows (Jan to Dec)");
@@ -157,7 +157,7 @@ test("tenant statement generates Jan to Dec statement, tracks cumulative balance
   assert.ok(emailText.includes("Lloyds Bank"));
 
   // 3. Test arrearsSchedule
-  const pennSchedule = sandbox.arrearsSchedule().filter(x => x.propertyId === pennRoad.id);
+  const pennSchedule = sandbox.arrearsSchedule("2026-11-20").filter(x => x.propertyId === pennRoad.id);
   const overdueInstalments = pennSchedule.filter(x => x.status === "Overdue" || x.status === "Part-paid");
   assert.equal(overdueInstalments.length, 2, "Must have exactly 2 overdue instalments (June and October)");
   const totalOverdue = overdueInstalments.reduce((sum, x) => sum + x.outstanding, 0);

@@ -174,28 +174,38 @@
 }
 
 
-/* Tenant Rent Statement */
+/* Tenant Rent Statement - Monochrome B&W Style (Tenant-Friendly) */
 .statement-dialog {
-  max-width: 900px;
+  max-width: 880px;
   width: 95vw;
   padding: 0;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+  border-radius: 8px;
+  border: 2px solid #000000;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  background: #ffffff;
+  color: #000000;
 }
 .statement-container {
-  padding: 24px;
+  padding: 24px 28px;
   max-height: 88vh;
   overflow-y: auto;
+  background: #ffffff;
+  color: #000000;
 }
 .statement-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  border-bottom: 2px solid #000000;
   margin-bottom: 16px;
+}
+.statement-header h2 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #000000;
+  margin: 4px 0 2px 0;
 }
 .tenant-contact-bar {
   display: flex;
@@ -203,24 +213,27 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  background: #f8fafc;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #000000;
+  border-radius: 4px;
   padding: 10px 14px;
   margin-bottom: 16px;
+  color: #000000;
 }
 .tenant-meta-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 16px;
   font-size: 13px;
+  color: #000000;
 }
 .statement-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid #000000;
+  border-radius: 4px;
   margin-bottom: 18px;
-  background: #fff;
+  background: #ffffff;
 }
 .statement-table {
   min-width: 650px;
@@ -228,6 +241,17 @@
 }
 .statement-table .tr {
   font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid #e5e7eb;
+  color: #000000;
+}
+.statement-table .tr.header {
+  background: #000000;
+  color: #ffffff;
+  font-weight: 700;
+  border-bottom: 2px solid #000000;
+}
+.statement-table .tr.header span {
+  color: #ffffff !important;
 }
 .statement-table .tr span:not(:first-child) {
   text-align: right;
@@ -236,149 +260,84 @@
   text-align: right;
 }
 .statement-table .tr.total-row {
-  background: #f8fafc;
-  border-top: 2px solid var(--line);
+  background: #f3f4f6;
+  border-top: 2px solid #000000;
+  border-bottom: 2px solid #000000;
   font-weight: 800;
+  color: #000000;
 }
 .bal-clear {
-  color: #047857;
+  color: #000000;
   font-weight: 600;
 }
 .bal-arrears {
-  color: #c2414b;
-  font-weight: 700;
+  color: #000000;
+  font-weight: 800;
 }
 .bal-credit {
-  color: #0284c7;
+  color: #000000;
   font-weight: 700;
 }
 .statement-summary-box {
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 16px 20px;
   margin-bottom: 20px;
-  border: 1px solid var(--line);
+  border: 2px solid #000000;
+  background: #ffffff;
+  color: #000000;
 }
-.statement-summary-box.arrears {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #991b1b;
-}
-.statement-summary-box.uptodate {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #065f46;
-}
+.statement-summary-box.arrears,
+.statement-summary-box.uptodate,
 .statement-summary-box.credit {
-  background: #f0f9ff;
-  border-color: #bae6fd;
-  color: #0369a1;
+  background: #ffffff;
+  border: 2px solid #000000;
+  color: #000000;
 }
 .statement-summary-box h3 {
   margin: 0 0 8px 0;
   font-size: 16px;
+  font-weight: 800;
+  color: #000000;
+  border-bottom: 1px solid #000000;
+  padding-bottom: 6px;
 }
 .statement-summary-box p {
   margin: 6px 0;
   font-size: 13px;
   line-height: 1.5;
+  color: #000000;
 }
-.summary-badge {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  margin-bottom: 8px;
+.statement-summary-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid #000000;
+  background: #f9fafb;
 }
-.summary-badge.arrears {
-  background: #fee2e2;
-  color: #991b1b;
-}
-.summary-badge.ok {
-  background: #dcfce7;
-  color: #166534;
-}
-.summary-badge.credit {
-  background: #e0f2fe;
-  color: #0369a1;
-}
-.summary-amount {
-  font-size: 26px;
-  font-weight: 800;
-  margin: 4px 0 10px 0;
-  line-height: 1.2;
-}
-.statement-summary-box.arrears .summary-amount {
-  color: #b91c1c;
-}
-.statement-summary-box.ok .summary-amount {
-  color: #15803d;
-}
-.statement-summary-box.credit .summary-amount {
-  color: #0284c7;
-}
-.summary-text {
+.statement-summary-grid div {
   font-size: 13px;
-  line-height: 1.5;
-}
-.status-pill {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.status-pill.status-paid {
-  background: #dcfce7;
-  color: #166534;
-}
-.status-pill.status-unpaid {
-  background: #fee2e2;
-  color: #991b1b;
-}
-.status-pill.status-partial {
-  background: #fef3c7;
-  color: #92400e;
-}
-.status-pill.status-upcoming,
-.status-pill.status-muted {
-  background: #f1f5f9;
-  color: #64748b;
-}
-.balance-tag {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.balance-tag.arrears {
-  background: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
-}
-.balance-tag.credit {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
-}
-.balance-tag.ok {
-  background: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
-}
-.future-row {
-  opacity: 0.82;
+  color: #000000;
 }
 .statement-dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   padding-top: 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid #000000;
+}
+.property-tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.property-tab-bar button {
+  white-space: nowrap;
+}
+.tenancy-summary-card {
+  padding: 16px 20px;
 }
 @media print {
   body * {
