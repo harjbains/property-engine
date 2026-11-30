@@ -68,7 +68,7 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">TE</span><div><strong>Tax Engine</strong><small>MTD-ready planning &bull; v1.6.26</small></div></div>
+    <div class="brand"><span class="brand-mark">TE</span><div><strong>Tax Engine</strong><small>MTD-ready planning &bull; v1.6.27</small></div></div>
     <nav id="nav">
       <button class="active" data-view="dashboard">Banking</button>
       <button data-view="uber">Uber</button>
@@ -181,7 +181,9 @@
 
         <div class="property-ledger-month" id="propertyLedgerMonthControls" style="display:none;"></div>
 
-        <!-- Rent Statement Card -->
+        <!-- Side-by-Side: Rent Statement (Income) & Property Expenses -->
+        <div class="grid two property-ledgers">
+<!-- Rent Statement Card -->
         <div class="card" style="margin-bottom: 20px;">
           <div class="card-head">
             <div>
@@ -236,6 +238,7 @@
             </div>
           </div>
           <div class="table records" id="propertyExpenseTable"></div>
+        </div>
         </div>
       </div>
 
@@ -426,5 +429,5 @@
       </div>
     </div>
   </dialog>
-  <script src="tax-engine.js?v=24"></script><script src="financial-controls.js?v=4"></script><script src="property-records.js?v=1"></script><script src="abratax-export.js?v=1"></script><script src="app.js?v=184"></script><script src="supabase-sync.js?v=35"></script>
+  <script src="tax-engine.js?v=24"></script><script src="financial-controls.js?v=4"></script><script src="property-records.js?v=1"></script><script src="abratax-export.js?v=1"></script><script src="app.js?v=185"></script><script src="supabase-sync.js?v=35"></script>
 </body></html>
