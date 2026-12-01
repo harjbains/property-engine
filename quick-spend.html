@@ -83,7 +83,7 @@
 <body class="mobile-cashflow">
   <header class="mobile-header">
     <div style="display: flex; align-items: center; gap: 0.5rem;">
-      <h1>Mobile Cashflow <small style="font-size: 0.7rem; color: #9ca3af; font-weight: normal;">v1.6.22</small></h1>
+      <h1>Mobile Cashflow <small style="font-size: 0.7rem; color: #9ca3af; font-weight: normal;">v1.6.29</small></h1>
       <button id="syncStatusBadge" type="button" class="sync-badge" title="Tap to toggle sync details" style="display: none; align-items: center; gap: 0.35rem; border: none; background: #064e3b; color: #a7f3d0; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; cursor: pointer;">
         <span class="sync-dot" style="width: 6px; height: 6px; border-radius: 50%; background: #34d399;"></span>
         <span id="syncBadgeText">Synced</span>
@@ -191,11 +191,12 @@
     </div>
   </section>
 
-  <!-- Actions Section (Spend or Receipt Rent) -->
+  <!-- Actions Section (Spend, Income, or Receipt Rent) -->
   <section class="mobile-section" id="mobileActionSection">
-    <div class="section-head-bar" style="margin-bottom: 0.75rem;">
+    <div class="section-head-bar" style="margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
       <div class="filter-pills" id="entryTypeTabs">
         <button type="button" class="filter-pill active" id="btnTabSpend">💸 Spend</button>
+        <button type="button" class="filter-pill" id="btnTabIncome">💰 Income</button>
         <button type="button" class="filter-pill" id="btnTabRentReceipt">🏠 Receipt Rent</button>
       </div>
       <button type="button" id="btnOpenScanModal" class="filter-pill" style="border: 1px solid #7c3aed; background: #f5f3ff; color: #6d28d9; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;">
@@ -245,6 +246,54 @@
         </select>
       </div>
       <button type="submit" class="mobile-submit">Add Expenditure</button>
+    </form>
+
+    <!-- Add Manual Income Form -->
+    <form class="mobile-add-spend" id="mobileIncomeForm" style="display: none; border-top: 3px solid #10b981; padding-top: 0.85rem;">
+      <div class="mobile-form-group">
+        <label for="incomeDescription">Description</label>
+        <input type="text" name="description" id="incomeDescription" required placeholder="e.g. Uber payout, Refund, Freelance">
+      </div>
+      <div style="display: flex; gap: 0.75rem;">
+        <div class="mobile-form-group" style="flex: 1;">
+          <label for="incomeAmount">Amount (£)</label>
+          <input type="number" name="amount" id="incomeAmount" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00">
+        </div>
+        <div class="mobile-form-group" style="flex: 1;">
+          <label for="incomeDay">Date</label>
+          <input type="date" name="date" id="incomeDay" required>
+        </div>
+      </div>
+      <div style="display: flex; gap: 0.75rem;">
+        <div class="mobile-form-group" style="flex: 1;">
+          <label for="incomeStatus">Status</label>
+          <select name="status" id="incomeStatus">
+            <option value="Received" selected>Received</option>
+            <option value="Expected">Expected</option>
+          </select>
+        </div>
+        <div class="mobile-form-group" style="flex: 1;">
+          <label for="incomeCategory">Category</label>
+          <select name="category" id="incomeCategory">
+            <option value="Income" selected>Income</option>
+            <option value="Uber">Uber</option>
+            <option value="Pension">Pension</option>
+            <option value="Room Rent">Room Rent</option>
+            <option value="Refund">Refund</option>
+            <option value="Transfer">Transfer</option>
+            <option value="Property">Property</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="mobile-form-group">
+        <label for="incomeNotes">Notes (optional)</label>
+        <input type="text" name="notes" id="incomeNotes" placeholder="Optional notes">
+      </div>
+      <p id="incomeStatusHint" style="margin: -0.25rem 0 0.75rem 0; font-size: 0.78rem; color: #047857; font-weight: 500;">
+        Credits Lloyds bank balance immediately.
+      </p>
+      <button type="submit" class="mobile-submit" id="btnSubmitIncome" style="background: #059669;">Add Received Income</button>
     </form>
 
     <!-- Receipt Tenant Rent Form -->
@@ -504,7 +553,7 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="quick-spend.js?v=114"></script>
-  <script src="supabase-sync.js?v=34"></script>
+  <script src="quick-spend.js?v=115"></script>
+  <script src="supabase-sync.js?v=36"></script>
 </body>
 </html>

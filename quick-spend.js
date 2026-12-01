@@ -911,10 +911,60 @@ function renderMobileRecentRent(){
   }).join("");
 }
 
+function addMobileManualIncome(month, { description, amount, date, status = "Received", category = "Income", notes = "" } = {}){
+  const desc = String(description || "").trim();
+  const amt = num(amount);
+  if(!desc || amt <= 0) return null;
+
+  const cleanStatus = status === "Expected" ? "Expected" : "Received";
+  const isReceived = cleanStatus === "Received";
+  const cleanCategory = String(category || "Income").trim() || "Income";
+  const treatment = cleanCategory === "Room Rent"
+    ? "room_rent"
+    : cleanCategory === "Transfer"
+      ? "transfer"
+      : cleanCategory === "Pension"
+        ? "pension_income"
+        : "cashflow";
+
+  const nowIso = new Date().toISOString();
+  const targetMonth = month || currentMonth;
+  const x = loadCashflow(targetMonth);
+  const item = {
+    id: uid(),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    date: formatCashDate(date || todayIso(), targetMonth),
+    description: desc,
+    category: cleanCategory,
+    expected: amt,
+    actual: isReceived ? amt : null,
+    status: cleanStatus,
+    treatment,
+    propertyId: "",
+    notes: String(notes || "").trim(),
+    account: DEFAULT_BANK_ACCOUNT,
+    section: "ledger"
+  };
+
+  x.income = x.income || [];
+  x.income.push(item);
+
+  if(isReceived){
+    x.bankAccounts = x.bankAccounts || { zempler: 0, lloyds: 0 };
+    x.bankAccounts.lloyds = num(x.bankAccounts.lloyds) + amt;
+    x.bankUpdatedAt = nowIso;
+  }
+
+  saveCashflow(x);
+  return { cashflow: x, item };
+}
+
 function init(){
 
   by("#mobileMonth").value=currentMonth;
   by("#spendDay").value=todayIso();
+  if(by("#incomeDay"))by("#incomeDay").value=todayIso();
   by("#spendProperty").innerHTML=propertyOptions();
 
   // Setup mobile rent receipting
@@ -925,27 +975,49 @@ function init(){
   const rentPeriodInput = by("#rentReceiptPeriod");
   if(rentPeriodInput) rentPeriodInput.value = currentMonth;
 
-  // Tabs toggle
+  // Tabs toggle (Spend / Income / Receipt Rent)
   const btnTabSpend = by("#btnTabSpend");
+  const btnTabIncome = by("#btnTabIncome");
   const btnTabRentReceipt = by("#btnTabRentReceipt");
   const spendForm = by("#mobileSpendForm");
+  const incomeForm = by("#mobileIncomeForm");
   const rentForm = by("#mobileRentReceiptForm");
 
-  if(btnTabSpend && btnTabRentReceipt && spendForm && rentForm){
-    btnTabSpend.addEventListener("click", () => {
-      btnTabSpend.classList.add("active");
-      btnTabRentReceipt.classList.remove("active");
-      spendForm.style.display = "block";
-      rentForm.style.display = "none";
-    });
-    btnTabRentReceipt.addEventListener("click", () => {
-      btnTabRentReceipt.classList.add("active");
-      btnTabSpend.classList.remove("active");
-      spendForm.style.display = "none";
-      rentForm.style.display = "block";
+  function setEntryTab(tab){
+    if(btnTabSpend) btnTabSpend.classList.toggle("active", tab === "spend");
+    if(btnTabIncome) btnTabIncome.classList.toggle("active", tab === "income");
+    if(btnTabRentReceipt) btnTabRentReceipt.classList.toggle("active", tab === "rent");
+    if(spendForm) spendForm.style.display = tab === "spend" ? "block" : "none";
+    if(incomeForm) incomeForm.style.display = tab === "income" ? "block" : "none";
+    if(rentForm) rentForm.style.display = tab === "rent" ? "block" : "none";
+    if(tab === "rent"){
       populateRentReceiptProperties();
       renderMobileRecentRent();
-    });
+    }
+  }
+
+  if(btnTabSpend) btnTabSpend.addEventListener("click", () => setEntryTab("spend"));
+  if(btnTabIncome) btnTabIncome.addEventListener("click", () => setEntryTab("income"));
+  if(btnTabRentReceipt) btnTabRentReceipt.addEventListener("click", () => setEntryTab("rent"));
+
+  // Manual Income status helper text
+  const incomeStatusSelect = by("#incomeStatus");
+  const incomeStatusHint = by("#incomeStatusHint");
+  const btnSubmitIncome = by("#btnSubmitIncome");
+  function updateIncomeStatusUI(){
+    const isExpected = incomeStatusSelect && incomeStatusSelect.value === "Expected";
+    if(incomeStatusHint){
+      incomeStatusHint.textContent = isExpected
+        ? "Adds to Pending Income until you tap Receive."
+        : "Credits Lloyds bank balance immediately.";
+    }
+    if(btnSubmitIncome){
+      btnSubmitIncome.textContent = isExpected ? "Add Expected Income" : "Add Received Income";
+    }
+  }
+  if(incomeStatusSelect){
+    incomeStatusSelect.addEventListener("change", updateIncomeStatusUI);
+    updateIncomeStatusUI();
   }
 
   // Rent property change auto-fills rent
@@ -1059,11 +1131,11 @@ function init(){
     render();
   });
 
-  all(".filter-pill").forEach(btn=>{
+  all("[data-type-filter]").forEach(btn=>{
     btn.addEventListener("click",e=>{
-      all(".filter-pill").forEach(b=>b.classList.remove("active"));
-      e.target.classList.add("active");
-      activeTypeFilter=e.target.dataset.typeFilter;
+      all("[data-type-filter]").forEach(b=>b.classList.remove("active"));
+      e.currentTarget.classList.add("active");
+      activeTypeFilter=e.currentTarget.dataset.typeFilter||"all";
       render();
     });
   });
@@ -1115,6 +1187,28 @@ function init(){
     if(by("#spendCategory"))by("#spendCategory").value="Living";
     if(by("#spendProperty"))by("#spendProperty").value="";
     if(by("#spendCampaign"))by("#spendCampaign").value="";
+    render();
+  });
+
+  // Add Manual Income Form (defaults status to Received, account to Lloyds)
+  by("#mobileIncomeForm")?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const form=new FormData(event.currentTarget);
+    const result=addMobileManualIncome(currentMonth,{
+      description:form.get("description"),
+      amount:form.get("amount"),
+      date:form.get("date"),
+      status:form.get("status")||"Received",
+      category:form.get("category")||"Income",
+      notes:form.get("notes")||""
+    });
+    if(!result)return;
+
+    event.currentTarget.reset();
+    if(by("#incomeDay"))by("#incomeDay").value=todayIso();
+    if(by("#incomeStatus"))by("#incomeStatus").value="Received";
+    if(by("#incomeCategory"))by("#incomeCategory").value="Income";
+    updateIncomeStatusUI();
     render();
   });
 

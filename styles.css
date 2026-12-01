@@ -339,6 +339,92 @@
 .tenancy-summary-card {
   padding: 16px 20px;
 }
+
+/* Prevent action button clipping in records and property statement tables */
+.records .tr span:last-child {
+  overflow: visible;
+}
+#propertyIncomeTable .tr {
+  grid-template-columns: 86px 76px 80px 98px minmax(112px, 1fr) 74px minmax(164px, auto);
+  min-width: 720px;
+}
+#propertyIncomeTable.is-master .tr {
+  grid-template-columns: 84px minmax(116px, 1.2fr) 74px 78px 94px minmax(112px, 1fr) 74px minmax(164px, auto);
+  min-width: 840px;
+}
+#propertyExpenseTable .tr {
+  grid-template-columns: 86px 104px minmax(110px, 1fr) 84px 96px minmax(110px, auto);
+  min-width: 610px;
+}
+#propertyExpenseTable.is-master .tr {
+  grid-template-columns: 84px minmax(110px, 1.1fr) 100px minmax(100px, 1fr) 82px 92px minmax(110px, auto);
+  min-width: 720px;
+}
+.receipt-count-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.period-receipts-list {
+  margin: 12px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fffbeb;
+}
+.period-receipts-head {
+  font-size: 12px;
+  font-weight: 700;
+  color: #92400e;
+  margin-bottom: 8px;
+}
+.period-receipts-rows {
+  display: grid;
+  gap: 6px;
+}
+.period-receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 12px;
+}
+.period-receipt-row.active {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+.period-receipt-info {
+  min-width: 0;
+  flex: 1;
+}
+.period-receipt-info strong {
+  color: #111827;
+}
+.period-receipt-notes {
+  display: block;
+  color: #6b7280;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.period-receipt-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 @media print {
   body * {
     visibility: hidden;

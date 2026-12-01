@@ -214,9 +214,32 @@ function mergeAppStatePayload(localStr, remoteStr){
     const remoteIsMobile = remote.sourceDevice === "mobile";
     const remoteIsNewer = remoteIsMobile || (remoteTime > localTime);
 
+    const mergedDeletedIds = {};
+    const addDeleted = (src) => {
+      if(!src || typeof src !== 'object') return;
+      for(const [k, ts] of Object.entries(src)){
+        if(!k) continue;
+        const nextTs = ts || "";
+        if(!mergedDeletedIds[k] || String(nextTs) > String(mergedDeletedIds[k])){
+          mergedDeletedIds[k] = nextTs;
+        }
+      }
+    };
+    addDeleted(remote.deletedIds);
+    addDeleted(local.deletedIds);
+
+    const isDeletedItem = (item) => {
+      if(!item) return true;
+      const k = item.id || item.sourceExpenseId;
+      if(!k || !(k in mergedDeletedIds)) return false;
+      const delTime = mergedDeletedIds[k] ? new Date(mergedDeletedIds[k]).getTime() : Infinity;
+      const createdTime = item.createdAt ? new Date(item.createdAt).getTime() : 0;
+      return !(createdTime && Number.isFinite(delTime) && createdTime > delTime);
+    };
+
     const mergeListById = (localList, remoteList) => {
-      const cleanRemote = Array.isArray(remoteList) ? remoteList : [];
-      const cleanLocal = Array.isArray(localList) ? localList : [];
+      const cleanRemote = (Array.isArray(remoteList) ? remoteList : []).filter(item => !isDeletedItem(item));
+      const cleanLocal = (Array.isArray(localList) ? localList : []).filter(item => !isDeletedItem(item));
 
       if(remoteIsMobile || (remoteIsNewer && remoteTime > localTime)) {
         const remoteIds = new Set(cleanRemote.map(i => i?.id || i?.sourceExpenseId).filter(Boolean));
@@ -257,6 +280,7 @@ function mergeAppStatePayload(localStr, remoteStr){
     return JSON.stringify({
       ...(remoteIsNewer ? local : remote),
       ...(remoteIsNewer ? remote : local),
+      deletedIds: mergedDeletedIds,
       savedAt: remoteIsNewer ? (remote.savedAt || new Date(remoteTime).toISOString()) : (local.savedAt || new Date(localTime).toISOString()),
       sourceDevice: remoteIsMobile ? "mobile" : (remoteIsNewer ? (remote.sourceDevice || "remote") : (local.sourceDevice || "local")),
       properties: mergeListById(local.properties, remote.properties),
