@@ -204,7 +204,7 @@ function rentDueForDate(property, dueIso){
 }
 function reconcileVerifiedBankStatementsV7(base){
   base.migrations = base.migrations || {};
-  if (base.migrations.bankStatementReconciliationV7) return base;
+  if (base.migrations.bankStatementReconciliationV7) return mergeDuplicateViniakTenancyV8(base);
 
   // Do not alter synthetic test fixtures
   if ((base.properties || []).some(p => p.id === "prop-ranelagh5" && p.tenant === "Tenant A")) {
@@ -577,6 +577,82 @@ function reconcileVerifiedBankStatementsV7(base){
 
   base.migrations.bankStatementReconciliationV7 = true;
   base.migrations.bankStatementReconciliationV7At = nowIso;
+  return mergeDuplicateViniakTenancyV8(base);
+}
+function mergeDuplicateViniakTenancyV8(base){
+  base.migrations = base.migrations || {};
+  if (base.migrations.bankStatementReconciliationV8) return base;
+
+  const nowIso = new Date().toISOString();
+  base.deletedIds = base.deletedIds || {};
+  base.properties = base.properties || [];
+  base.propertyIncome = base.propertyIncome || [];
+  base.propertyExpenses = base.propertyExpenses || [];
+  base.rentChanges = base.rentChanges || [];
+
+  const isLeslie = p => String(p?.property || "").trim().toLowerCase() === "35 leslie road";
+  const isViniakOrArias = p => /viniak|arias|camuendo/i.test(String(p?.tenant || ""));
+  const matches = base.properties.filter(p => isLeslie(p) && isViniakOrArias(p));
+
+  if (matches.length > 1) {
+    const primary = matches.find(p => !p.end && /arias|camuendo/i.test(String(p.tenant || "")))
+      || matches.find(p => !p.end)
+      || matches[0];
+
+    const dupIds = new Set();
+    for (const dup of matches) {
+      if (dup.id === primary.id) continue;
+      dupIds.add(dup.id);
+      if (!primary.tenantEmail && dup.tenantEmail) primary.tenantEmail = dup.tenantEmail;
+      if (!num(primary.deposit) && num(dup.deposit)) primary.deposit = num(dup.deposit);
+      if (dup.id) base.deletedIds[dup.id] = nowIso;
+    }
+
+    Object.assign(primary, {
+      tenant: "Arias Camuendo / Viniak",
+      rent: 900,
+      start: "2026-05-01",
+      end: "",
+      ownership: primary.ownership || 100
+    });
+
+    for (const exp of base.propertyExpenses) {
+      if (dupIds.has(exp.propertyId)) exp.propertyId = primary.id;
+    }
+    for (const rc of base.rentChanges) {
+      if (dupIds.has(rc.propertyId)) rc.propertyId = primary.id;
+    }
+
+    const primaryPeriods = new Set(
+      base.propertyIncome
+        .filter(r => r.propertyId === primary.id)
+        .map(r => r.period || (r.date ? r.date.slice(0, 7) : ""))
+        .filter(Boolean)
+    );
+
+    const nextIncome = [];
+    for (const rec of base.propertyIncome) {
+      if (!dupIds.has(rec.propertyId)) {
+        nextIncome.push(rec);
+        continue;
+      }
+      const per = rec.period || (rec.date ? rec.date.slice(0, 7) : "");
+      if (per && per > "2026-11" && !primaryPeriods.has(per)) {
+        rec.propertyId = primary.id;
+        primaryPeriods.add(per);
+        nextIncome.push(rec);
+      } else {
+        if (rec.id) base.deletedIds[rec.id] = nowIso;
+      }
+    }
+    base.propertyIncome = nextIncome;
+    base.properties = base.properties.filter(p => !dupIds.has(p.id));
+  } else if (matches.length === 1) {
+    matches[0].tenant = "Arias Camuendo / Viniak";
+  }
+
+  base.migrations.bankStatementReconciliationV8 = true;
+  base.migrations.bankStatementReconciliationV8At = nowIso;
   return base;
 }function ensureMtdSettings(base){for(const year of Object.keys(base.settingsByYear)){const s=base.settingsByYear[year];s.mtd={provider:"Unassigned",periods:defaultMtdPeriods(year),...(s.mtd||{})};if(!Array.isArray(s.mtd.periods)||!s.mtd.periods.length)s.mtd.periods=defaultMtdPeriods(year);}return base;}
 function ensureRecordMetadata(base){const now=new Date().toISOString(),decorate=(items,source,category)=>items.forEach(x=>{const year=Object.keys(TaxEngine.YEARS).find(y=>x.date&&dateInTaxYear(x.date,y))||x.taxYear||"";Object.assign(x,{taxYear:x.taxYear||year,accountingPeriod:x.accountingPeriod||x.date?.slice(0,7)||"",recordSource:x.recordSource||source,createdAt:x.createdAt||now,modifiedAt:x.modifiedAt||x.createdAt||now,includedInMtd:x.includedInMtd!==false,exportStatus:x.exportStatus||"Not exported"});if(category&&!x.transactionCategory)x.transactionCategory=typeof category==="function"?category(x):category;});decorate(base.uber,"Uber Driver Portal","Uber income");decorate(base.propertyIncome,"Property records","Rent income");decorate(base.propertyExpenses,"Property records",x=>x.category||"Property expense");decorate(base.employment,"PAYE records","Employment income");decorate(base.pension,"Pension records","Pension income");decorate(base.payments,"HMRC payment record","HMRC payment");return base;}
@@ -589,6 +665,7 @@ function hydrateState(){const next=ensureRecordMetadata(ensureMtdSettings(syncPr
 let state=hydrateState();const current=()=>state.settingsByYear[state.year];function save(){ensureRecordMetadata(state);state.savedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(state));if(state.banking?.safetyBuffer!=null)localStorage.setItem("tax-engine-safety-buffer",String(state.banking.safetyBuffer));}if(state.migrations?.historicRentReceiptsV1&&!localStorage.getItem(`${KEY}:historic-rent-receipts-v1-saved`)){save();localStorage.setItem(`${KEY}:historic-rent-receipts-v1-saved`,"1");}
 if(state.migrations?.cashflowRentReconciliationV6&&!localStorage.getItem(`${KEY}:cashflow-reconciliation-v6-saved`)){save();localStorage.setItem(`${KEY}:cashflow-reconciliation-v6-saved`,"1");if(window.TaxEngineSync&&typeof window.TaxEngineSync.schedulePush==="function"){window.TaxEngineSync.schedulePush();}}
 if(state.migrations?.bankStatementReconciliationV7&&!localStorage.getItem(`${KEY}:bank-reconciliation-v7-saved`)){save();localStorage.setItem(`${KEY}:bank-reconciliation-v7-saved`,"1");if(window.TaxEngineSync&&typeof window.TaxEngineSync.schedulePush==="function"){window.TaxEngineSync.schedulePush();}}
+if(state.migrations?.bankStatementReconciliationV8&&!localStorage.getItem(`${KEY}:bank-reconciliation-v8-saved`)){save();localStorage.setItem(`${KEY}:bank-reconciliation-v8-saved`,"1");if(window.TaxEngineSync&&typeof window.TaxEngineSync.schedulePush==="function"){window.TaxEngineSync.schedulePush();}}
 for(const pensionYear of Object.values(state.settingsByYear)){pensionYear.forecast.pensionIncome=8295;Object.assign(pensionYear.moduleData.pension,{annual:8295,taxDeducted:691.20,taxProvided:true,inputBasis:"gross"});}
 function calculationInputs(){const s=current(),m=s.modules,f=s.forecast,d=s.moduleData,recorded=f.method==="recorded",weeks=state.uber.length,weekly=sum(state.uber,"payments")+sum(state.uber,"tips")-sum(state.uber,"fee"),propertyIncomeAll=propertyIncomeRecords(),propertyExpenseAll=propertyExpenseRecords(),finance=propertyExpenseAll.filter(x=>x.category==="Mortgage interest"),allowable=propertyExpenseAll.filter(x=>x.category!=="Mortgage interest"&&x.category!=="Capital cost"),pensionAnnual=recorded?sum(state.pension,"amount"):d.pension.annual,pensionRecordedTax=sum(state.pension,"tax"),pensionGross=d.pension.inputBasis==="net"?pensionAnnual+(recorded?pensionRecordedTax:d.pension.taxDeducted):pensionAnnual,employmentGross=recorded?sum(state.employment,"gross")+sum(state.employment,"benefits"):d.employment.gross+(!d.employment.benefitsEnabled?0:d.employment.benefits),employmentTax=recorded?sum(state.employment,"tax"):d.employment.payeTax,employmentTaxProvided=recorded?state.employment.some(x=>x.taxProvided):d.employment.payeTaxProvided,pensionTaxProvided=recorded?state.pension.some(x=>x.taxProvided):d.pension.taxProvided;return{year:state.year,rules:s.rules,modules:m,employmentIncome:employmentGross,employmentTaxCode:(recorded?state.employment.findLast?.(x=>x.taxCode)?.taxCode:null)||d.employment.taxCode,payeTax:employmentTax,payeTaxProvided:employmentTaxProvided,pensionIncome:pensionGross,pensionTaxCode:(recorded?state.pension.findLast?.(x=>x.taxCode)?.taxCode:null)||d.pension.taxCode,pensionTaxDeducted:recorded?pensionRecordedTax:d.pension.taxDeducted,pensionTaxProvided,otherIncome:d.other.amount,otherTaxDeducted:d.other.taxDeducted,savingsIncome:d.savings.interest,personalSavingsAllowance:d.savings.personalAllowance,startingSavingsRateEnabled:d.savings.startingRateEnabled,savingsBasicRate:d.savings.basicRate,savingsHigherRate:d.savings.higherRate,savingsAdditionalRate:d.savings.additionalRate,dividendIncome:d.dividends.income,dividendAllowance:d.dividends.allowance,dividendBasicRate:d.dividends.basicRate,dividendHigherRate:d.dividends.higherRate,dividendAdditionalRate:d.dividends.additionalRate,propertyIncome:recorded?sum(propertyIncomeAll,"amount"):f.propertyIncome,propertyExpenses:recorded?sum(allowable,"amount"):f.propertyExpenses,financeCosts:recorded?sum(finance,"amount"):d.property.disallowedInterest,carriedFinanceCosts:d.property.carriedFinanceCosts,propertyTreatment:d.property.treatment,propertyBasicRate:d.property.basicRate,propertyHigherRate:d.property.higherRate,propertyAdditionalRate:d.property.additionalRate,financeRestrictionEnabled:d.property.financeRestriction,financeCreditRate:s.rules.financeCreditRate,propertyAllowanceEnabled:d.property.propertyAllowanceEnabled,propertyAllowanceAmount:d.property.propertyAllowanceAmount,uberIncome:recorded&&weeks?weekly/weeks*52:f.uberForecast,uberOtherExpenses:f.uberOtherExpenses,businessMiles:recorded&&weeks?sum(state.uber,"miles")/weeks*52:f.annualMiles,simplifiedMileage:d.uber.simplifiedMileage,hmrcPaid:sum(state.payments,"amount"),hmrcReserve:s.hmrc.reserve,standardMonthlyProvision:s.hmrc.standardMonthly,catchupShortfall:s.hmrc.catchupShortfall,catchupMonths:s.hmrc.catchupMonths,minimumPayment:s.hmrc.minimumPayment,roundPaymentTo:s.hmrc.roundTo,monthsRemaining:f.monthsRemaining};}
 const calc=()=>(syncPropertyManagementExpenses(state),TaxEngine.calculate(state.year==="2025-26"?actualDashboardInputs():forecastDashboardInputs())),metric=(l,v,n,a="")=>`<div class="metric ${a}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`,row=(l,v,c="")=>`<div class="tr ${c}"><span>${l}</span><span>${v}</span></div>`;
@@ -900,8 +977,8 @@ function renderPropertyTables(){
   if (activeProperty) {
     if (incomeFilterWrap) incomeFilterWrap.style.display = "none";
     if (metricsEl) metricsEl.innerHTML = "";
-    if (incomeTitle) incomeTitle.textContent = `${activeProperty.property}  -  Rent Statement`;
-    if (incomeSubtitle) incomeSubtitle.textContent = "Monthly rent schedule and receipts with cumulative arrears (Date descending).";
+    if (incomeTitle) incomeTitle.textContent = "Rent transactions";
+    if (incomeSubtitle) incomeSubtitle.textContent = `${activeProperty.property} · Newest first`;
     if (expenseTitle) expenseTitle.textContent = `${activeProperty.property}  -  Expenses`;
 
     if (singleCard) {
@@ -960,23 +1037,25 @@ function renderPropertyTables(){
     // Master View
     if (singleCard) singleCard.style.display = "none";
     if (incomeFilterWrap) incomeFilterWrap.style.display = "";
-    if (incomeTitle) incomeTitle.textContent = "Portfolio Rent Statement";
-    if (incomeSubtitle) incomeSubtitle.textContent = "Rent schedule and receipts across all properties with cumulative balance (Date descending).";
+    if (incomeTitle) incomeTitle.textContent = "Rent transactions";
+    if (incomeSubtitle) incomeSubtitle.textContent = "All properties · Newest first";
     if (expenseTitle) expenseTitle.textContent = "Portfolio Expenses";
 
     if (metricsEl) {
-      const allSched = properties.flatMap(p => getPropertyRentScheduleWithArrears(p));
-      const totArrears = properties.reduce((sum, p) => {
-        const s = allSched.filter(x => x.propertyId === p.id);
+      const activeProps = properties.filter(p => !p.end || p.end >= todayIso);
+      const allSched = activeProps.flatMap(p => getPropertyRentScheduleWithArrears(p));
+      const totArrears = activeProps.reduce((sum, p) => {
+        if (p.settled) return sum;
+        const s = allSched.filter(x => x.propertyId === p.id && !x.isFuture);
         const bal = s.length ? s[s.length - 1].cumulativeArrears : 0;
         return sum + Math.max(0, bal);
       }, 0);
-      const totalRentRoll = properties.reduce((sum, p) => sum + num(p.rent), 0);
+      const totalRentRoll = activeProps.reduce((sum, p) => sum + num(p.rent), 0);
       const totExpenses = propertyExpenseRecords().reduce((sum, x) => sum + num(x.amount), 0);
 
       metricsEl.innerHTML =
-        metric("Active Properties", properties.length, "Total portfolio units") +
-        metric("Monthly Rent Roll", money.format(totalRentRoll), "Combined scheduled billing") +
+        metric("Active Properties", activeProps.length, "Active portfolio tenancies") +
+        metric("Monthly Rent Roll", money.format(totalRentRoll), "Combined active monthly rent") +
         metric("Total Arrears", money.format(totArrears), totArrears > 0 ? "Overdue across properties" : "All accounts up to date", totArrears > 0 ? "alert" : "") +
         metric("Total Expenses", money.format(totExpenses), "All recorded costs to date");
     }
@@ -1002,43 +1081,51 @@ function renderPropertyTables(){
 
   const isMasterTable = !activeProperty && !incomePropertyFilter;
   const incomeHeaders = isMasterTable
-    ? ["Date", "Property", "Period", "Rent due", "Rent received", "Cumulative arrears", "Status", "Action"]
-    : ["Date", "Period", "Rent due", "Rent received", "Cumulative arrears", "Status", "Action"];
+    ? ["DATE / PERIOD", "PROPERTY", "DUE", "RECEIVED", "ARREARS", "STATUS", ""]
+    : ["DATE / PERIOD", "DUE", "RECEIVED", "ARREARS", "STATUS", ""];
 
   const incomeRenderedRows = filteredSchedule.map(r => {
-    let balHtml = "";
+    const datePeriodHtml = `<div class="rl-date-period"><strong class="rl-date">${formatUKDate(r.date || r.dueDate)}</strong><span class="rl-period">${r.periodLabel || r.period || ""}</span></div>`;
+
+    const dueDisplay = r.rentDue > 0 ? `<span class="rl-due">${money.format(r.rentDue)}</span>` : `<span class="rl-dash">—</span>`;
+
+    const multiNote = r.receipts && r.receipts.length > 1
+      ? `<small class="receipt-count-badge" title="${r.receipts.length} receipts recorded for ${r.periodLabel}">${r.receipts.length}</small>`
+      : "";
+    const recDisplay = r.amountPaid > 0
+      ? `<span class="rl-received">${money.format(r.amountPaid)}${multiNote}</span>`
+      : `<span class="rl-dash">—</span>`;
+
+    let arrearsHtml = "";
     if (r.cumulativeArrears > 0) {
-      balHtml = `<strong class="bal-arrears" style="color:#b91c1c; font-weight:700;">£${r.cumulativeArrears.toFixed(2)} Arrears</strong>`;
+      arrearsHtml = `<strong class="rl-arrears">${money.format(r.cumulativeArrears)}</strong>`;
     } else if (r.cumulativeArrears === 0) {
-      balHtml = `<span class="bal-clear" style="color:#059669; font-weight:600;">£0.00</span>`;
+      arrearsHtml = `<span class="rl-arrears-clear">£0.00</span>`;
     } else {
-      balHtml = `<span class="bal-credit" style="color:#0284c7; font-weight:600;">£${Math.abs(r.cumulativeArrears).toFixed(2)} Credit</span>`;
+      arrearsHtml = `<span class="rl-arrears-credit">${money.format(Math.abs(r.cumulativeArrears))} Cr</span>`;
     }
 
-    const statusBadge = `<span class="status-badge ${r.status.toLowerCase()}">${r.status}</span>`;
-    const multiNote = r.receipts && r.receipts.length > 1 ? ` <small class="receipt-count-badge" title="${r.receipts.length} receipts recorded for ${r.periodLabel}">${r.receipts.length} receipts</small>` : "";
-    const recDisplay = r.amountPaid > 0 ? `<strong>${money.format(r.amountPaid)}</strong>${multiNote}` : "—";
-    const dueDisplay = r.rentDue > 0 ? money.format(r.rentDue) : "—";
+    const statusLabel = r.status === "Upcoming" ? "Due" : r.status;
+    const statusClass = r.status === "Upcoming" ? "due" : r.status.toLowerCase();
+    const statusBadge = `<span class="rl-status-pill ${statusClass}">${statusLabel}</span>`;
 
     let act = "";
-    if (r.matchingReceipt) {
-      act = r.matchingReceipt.cashflowSource
-        ? `<span class="row-actions">${cashTag}<button class="ghost small" data-statement-property="${r.propertyId}">Stmnt</button></span>`
-        : `<span class="row-actions"><button class="ghost small" data-edit-income="${r.matchingReceipt.id}" data-edit-period="${r.period || ""}">Edit</button>${del("propertyIncome", r.matchingReceipt.id)}<button class="ghost small" data-statement-property="${r.propertyId}">Stmnt</button></span>`;
-    } else if (r.status === "Overdue" || r.status === "Part-paid") {
-      act = `<span class="row-actions"><button class="ghost small" data-arrears-pay="${r.propertyId}" data-period="${r.period}" data-amount="${Math.max(0, r.rentDue - r.amountPaid)}">Pay</button><button class="ghost small" data-statement-property="${r.propertyId}">Stmnt</button></span>`;
+    if (r.matchingReceipt && !r.matchingReceipt.cashflowSource) {
+      act = `<span class="row-actions rl-actions"><button class="rl-edit-btn" data-edit-income="${r.matchingReceipt.id}" data-edit-period="${r.period || ""}">Edit</button></span>`;
+    } else if (r.matchingReceipt && r.matchingReceipt.cashflowSource) {
+      act = `<span class="row-actions rl-actions">${cashTag}</span>`;
     } else {
-      act = `<span class="row-actions"><button class="ghost small" data-statement-property="${r.propertyId}">Stmnt</button></span>`;
+      act = `<span class="row-actions rl-actions"><button class="rl-edit-btn" data-arrears-pay="${r.propertyId}" data-period="${r.period}" data-amount="${Math.max(0, r.rentDue - r.amountPaid)}">Edit</button></span>`;
     }
 
     const rowCells = isMasterTable
-      ? [formatUKDate(r.date || r.dueDate), r.propertyName, r.periodLabel, dueDisplay, recDisplay, balHtml, statusBadge, act]
-      : [formatUKDate(r.date || r.dueDate), r.periodLabel, dueDisplay, recDisplay, balHtml, statusBadge, act];
+      ? [datePeriodHtml, `<span class="rl-prop">${r.propertyName}</span>`, dueDisplay, recDisplay, arrearsHtml, statusBadge, act]
+      : [datePeriodHtml, dueDisplay, recDisplay, arrearsHtml, statusBadge, act];
 
     return cells(rowCells);
   });
 
-  records("#propertyIncomeTable", incomeHeaders, incomeRenderedRows, isMasterTable ? 8 : 7);
+  records("#propertyIncomeTable", incomeHeaders, incomeRenderedRows, isMasterTable ? 7 : 6);
   by("#propertyIncomeTable")?.classList.toggle("is-master", isMasterTable);
 
   // 4. Property Expenses Table (Date Descending with Cumulative Total)
@@ -1073,6 +1160,8 @@ function renderPropertyTables(){
     <optgroup label="By calendar year">
       <option value="year-2026" ${incomeDateFilter === "year-2026" || incomeDateFilter === "2026" ? "selected" : ""}>Calendar 2026</option>
       <option value="year-2025" ${incomeDateFilter === "year-2025" || incomeDateFilter === "2025" ? "selected" : ""}>Calendar 2025</option>
+      <option value="year-2024" ${incomeDateFilter === "year-2024" || incomeDateFilter === "2024" ? "selected" : ""}>Calendar 2024</option>
+      <option value="year-2023" ${incomeDateFilter === "year-2023" || incomeDateFilter === "2023" ? "selected" : ""}>Calendar 2023</option>
     </optgroup>
   `;
 
@@ -1749,6 +1838,7 @@ by("#editIncomeForm").addEventListener("submit",e=>{e.preventDefault();const f=n
   let period = f.get("period") || resolveReceiptPeriod({ date, notes, propertyId: p?.id }, p);
   Object.assign(x,{propertyId:f.get("propertyId"),date,amount:num(f.get("amount")),period,notes,modifiedAt:new Date().toISOString()});
 }e.target.closest("dialog").close();render();});
+by("#btnDeleteEditIncome")?.addEventListener("click",()=>{const f=by("#editIncomeForm"),id=f?.elements?.id?.value;if(!id)return;deleteAppRecord("propertyIncome",id);f.closest("dialog")?.close();render();});
 function dateInTaxYear(date,year){const r=TaxEngine.YEARS[year];return!!r&&date>=r.start&&date<=r.end;}function formatUKDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date||""))return date;const[y,m,d]=date.split("-");return`${d}/${m}/${y}`;}function applyEntryDisplay(){const tables=["employmentTable","uberTable","propertyIncomeTable","propertyExpenseTable","rentHistoryTable","pensionTable","paymentTable"];for(const id of tables)for(const row of all(`#${id} .tr:not(.header)`)){const cell=row.querySelector("span"),iso=cell?.textContent?.trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||""))continue;if(id==="propertyIncomeTable"||id==="propertyExpenseTable"){row.hidden=false;}else{row.hidden=entryYearFilter!=="all"&&!dateInTaxYear(iso,entryYearFilter);}cell.textContent=formatUKDate(iso);}for(const row of all("#propertyTable .tr:not(.header)")){const cell=row.children[3];if(cell)cell.textContent=cell.textContent.replace(/\d{4}-\d{2}-\d{2}/g,formatUKDate);}}by("#entryYearFilter").addEventListener("change",e=>{entryYearFilter=e.target.value;render();});
 function arrearsSchedule(asOfDate){const today=asOfDate?new Date(asOfDate):(state.asOfDate?new Date(state.asOfDate):new Date()),todayIso=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`,rows=[];const allIncome=propertyIncomeRecords(),incomeMap=new Map();for(const x of allIncome){if(!x.propertyId)continue;const p=(state.properties||[]).find(prop=>prop.id===x.propertyId);const recPeriod=x.period||resolveReceiptPeriod(x,p)||(x.date?x.date.slice(0,7):"");const key=`${x.propertyId}:${recPeriod}`;incomeMap.set(key,(incomeMap.get(key)||0)+num(x.amount));}for(const p of state.properties){if(!p.start||!p.rent||p.settled)continue;const[startY,startM,startD]=p.start.split("-").map(Number),end=p.end||"9999-12-31";let includedUpcoming=false;for(let i=0;i<240;i++){const cursor=new Date(Date.UTC(startY,startM-1+i,1)),y=cursor.getUTCFullYear(),m=cursor.getUTCMonth()+1,last=new Date(Date.UTC(y,m,0)).getUTCDate(),date=`${y}-${String(m).padStart(2,"0")}-${String(Math.min(startD,last)).padStart(2,"0")}`;if(date>end)break;if(date>todayIso){if(includedUpcoming)break;includedUpcoming=true;}const period=date.slice(0,7),expectedRent=rentDueForDate(p,date),received=incomeMap.get(`${p.id}:${period}`)||0,outstanding=Math.max(0,expectedRent-received),future=date>todayIso,status=future?"Upcoming":outstanding===0?"Paid":received>0?"Part-paid":"Overdue",days=future||!outstanding?0:Math.max(0,Math.floor((Date.parse(todayIso)-Date.parse(date))/86400000));rows.push({propertyId:p.id,property:p.property,date,period,expected:expectedRent,received,outstanding,status,days});if(includedUpcoming)break;}}return rows;}
 function renderArrears(){let rows=arrearsSchedule().filter(x=>(!arrearsPropertyFilter||x.propertyId===arrearsPropertyFilter)&&(entryYearFilter==="all"||dateInTaxYear(x.date,entryYearFilter))),overdue=rows.filter(x=>x.status==="Overdue"||x.status==="Part-paid"),total=overdue.reduce((a,x)=>a+x.outstanding,0),oldest=overdue.slice().sort((a,b)=>a.date.localeCompare(b.date))[0],under30=overdue.filter(x=>x.days<30).reduce((a,x)=>a+x.outstanding,0),d30=overdue.filter(x=>x.days>=30&&x.days<60).reduce((a,x)=>a+x.outstanding,0),d60=overdue.filter(x=>x.days>=60&&x.days<90).reduce((a,x)=>a+x.outstanding,0),d90=overdue.filter(x=>x.days>=90).reduce((a,x)=>a+x.outstanding,0);by("#arrearsMetrics").innerHTML=metric("Current arrears",money.format(total),`${overdue.length} overdue instalment(s)`,total?"alert":"")+metric("Oldest unpaid",oldest?formatUKDate(oldest.date):"None",oldest?`${oldest.days} days overdue`:"All due rent paid")+metric("Under 30 days",money.format(under30),`30-59: ${money.format(d30)}`)+metric("60+ days",money.format(d60+d90),`90+: ${money.format(d90)}`);records("#arrearsTable",["Due date","Property","Expected","Received","Outstanding","Status","Action"],rows.sort((a,b)=>b.date.localeCompare(a.date)||a.property.localeCompare(b.property)).map(x=>cells([formatUKDate(x.date),x.property,money.format(x.expected),money.format(x.received),money.format(x.outstanding),`<span class="status-badge ${x.status.toLowerCase()}">${x.status}${x.days?`  -  ${x.days}d`:""}</span>`,x.outstanding&&x.status!=="Upcoming"?`<span class="row-actions"><button class="ghost small" data-arrears-pay="${x.propertyId}" data-period="${x.period}" data-amount="${x.outstanding}">Pay</button><button class="ghost small" data-statement-property="${x.propertyId}">Stmnt</button></span>`:"-"])),7);const f=by("#arrearsPropertyFilter"),o=state.properties.slice().sort((a,b)=>a.property.localeCompare(b.property)).map(x=>`<option value="${x.id}" ${x.id===arrearsPropertyFilter?"selected":""}>${x.property}</option>`).join("");f.innerHTML=`<option value="">All properties</option>${o}`;}

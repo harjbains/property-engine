@@ -344,13 +344,166 @@
 .records .tr span:last-child {
   overflow: visible;
 }
+/* Minimalist Rent Ledger (Date/Period, Due, Received, Arrears, Status, Edit) */
+#propertyIncomeTable {
+  background: #ffffff;
+  border: 1px solid #eef2f6;
+  border-radius: 12px;
+  overflow-x: auto;
+}
 #propertyIncomeTable .tr {
-  grid-template-columns: 86px 76px 80px 98px minmax(112px, 1fr) 74px minmax(164px, auto);
-  min-width: 720px;
+  grid-template-columns: minmax(128px, 1.5fr) 92px 104px 110px 96px minmax(72px, auto);
+  min-width: 620px;
+  align-items: center;
+  padding: 15px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+  gap: 12px;
+  transition: background-color 0.12s ease;
+}
+#propertyIncomeTable .tr:not(.header):hover {
+  background: #fafcff;
+}
+#propertyIncomeTable .tr:last-child {
+  border-bottom: none;
+}
+#propertyIncomeTable .tr.header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 11px 16px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
 }
 #propertyIncomeTable.is-master .tr {
-  grid-template-columns: 84px minmax(116px, 1.2fr) 74px 78px 94px minmax(112px, 1fr) 74px minmax(164px, auto);
-  min-width: 840px;
+  grid-template-columns: minmax(120px, 1.3fr) minmax(130px, 1.2fr) 88px 100px 104px 92px minmax(164px, auto);
+  min-width: 760px;
+}
+#propertyIncomeTable .tr span:nth-child(2),
+#propertyIncomeTable .tr span:nth-child(3),
+#propertyIncomeTable .tr span:nth-child(4),
+#propertyIncomeTable .tr span:nth-child(5),
+#propertyIncomeTable .tr span:nth-child(6) {
+  text-align: right;
+  justify-self: end;
+}
+#propertyIncomeTable.is-master .tr span:nth-child(2) {
+  text-align: left;
+  justify-self: start;
+}
+#propertyIncomeTable.is-master .tr span:nth-child(7) {
+  text-align: right;
+  justify-self: end;
+}
+.rl-date-period {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+.rl-date {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.rl-period {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #64748b;
+}
+.rl-prop {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+.rl-due {
+  font-size: 14px;
+  font-weight: 400;
+  color: #1e293b;
+  font-variant-numeric: tabular-nums;
+}
+.rl-received {
+  font-size: 14px;
+  font-weight: 500;
+  color: #15803d;
+  font-variant-numeric: tabular-nums;
+}
+.rl-dash {
+  color: #64748b;
+  font-size: 14px;
+}
+.rl-arrears {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.rl-arrears-clear {
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+.rl-arrears-credit {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0284c7;
+  font-variant-numeric: tabular-nums;
+}
+.rl-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.rl-status-pill.paid {
+  background: #dcfce7;
+  color: #15803d;
+}
+.rl-status-pill.overdue {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.rl-status-pill.due,
+.rl-status-pill.upcoming {
+  background: #f1f5f9;
+  color: #334155;
+}
+.rl-status-pill.part-paid {
+  background: #fef3c7;
+  color: #b45309;
+}
+.rl-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.rl-edit-btn {
+  appearance: none;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.rl-edit-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
 }
 #propertyExpenseTable .tr {
   grid-template-columns: 86px 104px minmax(110px, 1fr) 84px 96px minmax(110px, auto);

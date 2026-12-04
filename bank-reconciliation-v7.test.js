@@ -194,3 +194,42 @@ test("bankStatementReconciliationV7 upgrades legacy V6 state cleanly and tombsto
   assert.equal(activeLeslie.tenant, "Arias Camuendo / Viniak");
   assert.equal(sandbox.state.propertyExpenses.find(e => e.id === "exp-1").propertyId, "old-leslie");
 });
+
+test("mergeDuplicateViniakTenancyV8 combines duplicate Viniak and Arias Camuendo / Viniak tenancies into one", () => {
+  const dupState = {
+    version: 3,
+    year: "2026-27",
+    migrations: { cashflowRentReconciliationV6: true, bankStatementReconciliationV7: true },
+    properties: [
+      { id: "leslie-arias", property: "35 Leslie Road", tenant: "Arias Camuendo / Viniak", rent: 900, start: "2026-05-01", end: "" },
+      { id: "leslie-viniak-dup", property: "35 Leslie Road", tenant: "Viniak", tenantEmail: "viniak@example.com", deposit: 900, rent: 900, start: "2026-05-01", end: "" },
+      { id: "tenancy-leslie-santosh-rani", property: "35 Leslie Road", tenant: "Santosh Rani / G Singh", rent: 850, start: "2023-05-01", end: "2025-01-31", settled: true }
+    ],
+    propertyIncome: [
+      { id: "v7-leslie-cur-2026-06", propertyId: "leslie-arias", date: "2026-06-01", amount: 900, period: "2026-06" },
+      { id: "dup-viniak-jun", propertyId: "leslie-viniak-dup", date: "2026-06-01", amount: 900, period: "2026-06" }
+    ],
+    propertyExpenses: [
+      { id: "exp-viniak", propertyId: "leslie-viniak-dup", date: "2026-07-23", category: "Repairs", amount: 670 }
+    ],
+    rentChanges: [],
+    pension: [],
+    payments: []
+  };
+
+  const { sandbox } = bootApp({ "tax-engine-v3": JSON.stringify(dupState) });
+
+  assert.equal(sandbox.state.migrations.bankStatementReconciliationV8, true);
+  const leslieTenancies = sandbox.state.properties.filter(p => p.property === "35 Leslie Road");
+  assert.equal(leslieTenancies.length, 2, "35 Leslie Road should have exactly 2 tenancies: combined active + Santosh Rani previous");
+
+  const active = leslieTenancies.find(p => !p.end);
+  assert.equal(active.id, "leslie-arias");
+  assert.equal(active.tenant, "Arias Camuendo / Viniak");
+  assert.equal(active.tenantEmail, "viniak@example.com", "Email copied from duplicate Viniak tenancy");
+  assert.equal(active.deposit, 900, "Deposit copied from duplicate Viniak tenancy");
+
+  assert.ok(sandbox.state.deletedIds["leslie-viniak-dup"], "Duplicate Viniak tenancy tombstoned for Supabase sync");
+  assert.ok(sandbox.state.deletedIds["dup-viniak-jun"], "Duplicate Viniak receipt tombstoned for Supabase sync");
+  assert.equal(sandbox.state.propertyExpenses.find(e => e.id === "exp-viniak").propertyId, "leslie-arias", "Expense re-linked to combined tenancy");
+});
